@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepoLens AI — GitHub Project Explainer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-6xl mx-auto p-6 space-y-6">
+    <!-- Top Navbar -->
+    <header class="flex flex-wrap justify-between items-center border-b border-slate-800 pb-4 gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-amber-400">RepoLens AI <span class="text-slate-400 font-normal text-base">/ GitHub Architecture Explainer</span></h1>
+        <p class="text-xs text-slate-400 mt-0.5">Instant codebase onboarding, dependency mapping & interactive AI walkthroughs</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs bg-emerald-950 text-emerald-400 px-3 py-1.5 rounded-full border border-emerald-800 font-medium">⚡ Gemini 4 Hydrogen Structured JSON</span>
+      </div>
+    </header>
+
+    <!-- Search Input & Presets -->
+    <section class="bg-slate-900/90 p-5 rounded-2xl border border-slate-800 space-y-3 shadow-xl">
+      <div class="flex flex-col sm:flex-row gap-3">
+        <input id="repoUrl" type="text" placeholder="Paste public GitHub URL (e.g., https://github.com/fastapi/fastapi)"
+          class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-amber-400" />
+        <button id="analyzeBtn" onclick="analyzeRepo()"
+          class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-6 py-3 rounded-xl text-sm transition cursor-pointer">
+          Explain Repository
+        </button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+        <span>Try live presets:</span>
+        <button onclick="setPreset('https://github.com/fastapi/fastapi')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-md">fastapi/fastapi</button>
+        <button onclick="setPreset('https://github.com/google-gemini/cookbook')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-md">google-gemini/cookbook</button>
+        <button onclick="setPreset('https://github.com/LH999777/VOCMask')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-md">LH999777/VOCMask</button>
+      </div>
+    </section>
+
+    <!-- Loading Indicator -->
+    <div id="loader" class="hidden text-center py-12 space-y-3">
+      <div class="inline-block w-8 h-8 border-4 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
+      <p class="text-sm text-amber-300 font-medium">Fetching repository tree, reading source files & synthesizing architecture via Gemini 4...</p>
+    </div>
+
+    <!-- Error Banner -->
+    <div id="errorBox" class="hidden bg-red-950/70 border border-red-800 text-red-200 p-4 rounded-xl text-sm"></div>
+
+    <!-- Results Dashboard -->
+    <main id="dashboard" class="hidden space-y-6">
+      <!-- Overview Banner -->
+      <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800 flex flex-wrap justify-between items-start gap-4">
+        <div class="space-y-2 max-w-3xl">
+          <div class="flex items-center gap-3">
+            <h2 id="projName" class="text-2xl font-bold text-white"></h2>
+            <span id="projStars" class="text-xs bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-full"></span>
+            <span id="projLang" class="text-xs bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full"></span>
+          </div>
+          <p id="projOneLiner" class="text-slate-300 text-sm"></p>
+          <p id="projArch" class="text-slate-400 text-xs leading-relaxed pt-1"></p>
+        </div>
+        <button onclick="downloadMarkdown()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition">
+          ⬇ Export ARCHITECTURE.md
+        </button>
+      </div>
+
+      <!-- Tech Stack & Quickstart -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">Detected Tech Stack</h3>
+          <div id="techStackList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-emerald-400">Quickstart & Setup Commands</h3>
+          <pre id="setupBox" class="bg-slate-950 border border-slate-800 p-3.5 rounded-xl text-xs text-emerald-300 overflow-x-auto"></pre>
+        </div>
+      </div>
+
+      <!-- Interactive Mermaid Diagram -->
+      <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800 space-y-3">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">System Architecture & Data Flow</h3>
+        <div id="mermaidContainer" class="bg-slate-950 p-4 rounded-xl border border-slate-800 overflow-x-auto flex justify-center"></div>
+      </div>
+
+      <!-- Execution Flow & Contributor Tips -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-sky-400">Step-by-Step Execution Flow</h3>
+          <ol id="execFlowList" class="list-decimal list-inside space-y-2 text-xs text-slate-300"></ol>
+        </div>
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-purple-400">Contributor Onboarding Insights</h3>
+          <ul id="tipsList" class="list-disc list-inside space-y-2 text-xs text-slate-300"></ul>
+        </div>
+      </div>
+
+      <!-- Key Files Table -->
+      <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">Core Files Breakdown</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-slate-800 text-slate-400">
+              <tr>
+                <th class="py-2 px-3">File Path</th>
+                <th class="py-2 px-3">Architectural Responsibility</th>
+                <th class="py-2 px-3">Complexity</th>
+              </tr>
+            </thead>
+            <tbody id="filesTable" class="divide-y divide-slate-800/60"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Interactive Ask the Codebase Panel -->
+      <div class="bg-slate-900 p-6 rounded-2xl border border-amber-500/30 space-y-4">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">💬 Ask the Codebase (Live Gemini Context Q&A)</h3>
+        <div class="flex gap-3">
+          <input id="askInput" type="text" placeholder="Ask anything: e.g., Where is authentication handled? How do I add a new route?"
+            class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+          <button id="askBtn" onclick="askRepo()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm">Ask</button>
+        </div>
+        <div id="askOutput" class="hidden bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs text-slate-200 leading-relaxed"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    mermaid.initialize({ startOnLoad: false, theme: 'dark' });
+    let currentData = null;
+
+    function setPreset(url) {
+      document.getElementById('repoUrl').value = url;
+      analyzeRepo();
+    }
+
+    async function analyzeRepo() {
+      const url = document.getElementById('repoUrl').value.trim();
+      if (!url) return;
+
+      const btn = document.getElementById('analyzeBtn');
+      const loader = document.getElementById('loader');
+      const dash = document.getElementById('dashboard');
+      const errBox = document.getElementById('errorBox');
+
+      btn.disabled = true;
+      btn.innerText = 'Analyzing...';
+      loader.classList.remove('hidden');
+      dash.classList.add('hidden');
+      errBox.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/explain', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repo_url: url })
+        });
+        const payload = await res.json();
+        if (!res.ok) throw new Error(payload.detail || 'Failed to analyze repo');
+
+        currentData = payload.data;
+        renderDashboard(currentData);
+        dash.classList.remove('hidden');
+      } catch (e) {
+        errBox.innerText = 'Error: ' + e.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Explain Repository';
+        loader.classList.add('hidden');
+      }
+    }
+
+    async function renderDashboard(d) {
+      document.getElementById('projName').innerText = d.project_name || d.meta.full_name;
+      document.getElementById('projStars').innerText = `★ ${d.meta.stars}`;
+      document.getElementById('projLang').innerText = d.meta.language;
+      document.getElementById('projOneLiner').innerText = d.one_liner;
+      document.getElementById('projArch').innerText = d.architecture_summary;
+
+      // Tech stack
+      document.getElementById('techStackList').innerHTML = (d.tech_stack || []).map(t => `
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center">
+            <span class="font-semibold text-xs text-white">${t.name}</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-amber-300">${t.category}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">${t.role}</p>
+        </div>
+      `).join('');
+
+      // Setup
+      document.getElementById('setupBox').innerText = (d.setup_commands || []).join('\n');
+
+      // Execution flow & tips
+      document.getElementById('execFlowList').innerHTML = (d.execution_flow || []).map(s => `<li>${s}</li>`).join('');
+      document.getElementById('tipsList').innerHTML = (d.onboarding_tips || []).map(t => `<li>${t}</li>`).join('');
+
+      // Key files
+      document.getElementById('filesTable').innerHTML = (d.key_files || []).map(f => `
+        <tr>
+          <td class="py-2.5 px-3 font-mono text-amber-300">${f.path}</td>
+          <td class="py-2.5 px-3 text-slate-300">${f.purpose}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-200">${f.complexity}</span></td>
+        </tr>
+      `).join('');
+
+      // Mermaid diagram
+      const mContainer = document.getElementById('mermaidContainer');
+      try {
+        const cleanGraph = (d.mermaid_diagram || 'graph TD\nA["Repo"] --> B["App"]').replace(/```mermaid|```/g, '').trim();
+        const { svg } = await mermaid.render('archGraph_' + Date.now(), cleanGraph);
+        mContainer.innerHTML = svg;
+      } catch (err) {
+        mContainer.innerHTML = `<pre class="text-xs text-slate-400">${d.mermaid_diagram}</pre>`;
+      }
+    }
+
+    async function askRepo() {
+      const q = document.getElementById('askInput').value.trim();
+      if (!q || !currentData) return;
+      const btn = document.getElementById('askBtn');
+      const out = document.getElementById('askOutput');
+      btn.disabled = true;
+      btn.innerText = '...';
+      out.classList.remove('hidden');
+      out.innerText = 'Thinking...';
+
+      try {
+        const res = await fetch('/api/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repo_context: JSON.stringify(currentData), question: q })
+        });
+        const data = await res.json();
+        out.innerHTML = marked.parse(data.answer || 'No response');
+      } catch (e) {
+        out.innerText = 'Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Ask';
+      }
+    }
+
+    function downloadMarkdown() {
+      if (!currentData) return;
+      const d = currentData;
+      const md = `# ${d.project_name}\n\n> ${d.one_liner}\n\n## Architecture Overview\n${d.architecture_summary}\n\n## Architecture Diagram\n\`\`\`mermaid\n${d.mermaid_diagram}\n\`\`\`\n\n## Key Files\n${(d.key_files||[]).map(f => `- **${f.path}** (${f.complexity}): ${f.purpose}`).join('\n')}\n\n## Quickstart\n\`\`\`bash\n${(d.setup_commands||[]).join('\n')}\n\`\`\`\n`;
+      const blob = new Blob([md], { type: 'text/markdown' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ARCHITECTURE.md';
+      a.click();
+    }
+  </script>
+</body>
+</html>
